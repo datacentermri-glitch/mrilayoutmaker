@@ -1,0 +1,2237 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MRI Layout Maker - PT Minum Rempah Indonesia</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        mri: {
+                            50: '#fffbe1',
+                            100: '#fff3b8',
+                            400: '#fbbf24',
+                            500: '#f59e0b',
+                            600: '#d97706',
+                            900: '#78350f',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- FontAwesome 6 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- Google Fonts Inter & JetBrains Mono -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <!-- jsPDF CDN for Direct PDF Generation -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        .mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #475569;
+        }
+
+        /* Grid Canvas Background */
+        #canvasArea {
+            background-color: #0b0f19;
+            background-image: 
+                linear-gradient(to right, rgba(255,255,255,0.05) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(255,255,255,0.05) 1px, transparent 1px);
+            background-size: 25px 25px;
+        }
+
+        @media print {
+            * {
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 h-screen overflow-hidden flex flex-col antialiased">
+
+    <!-- MAIN NAVBAR HEADER -->
+    <header class="bg-slate-900/90 border-b border-slate-800 px-3 py-2 flex items-center justify-between shrink-0 z-30 backdrop-blur-md flex-wrap gap-2">
+        <div class="flex items-center gap-3">
+            <div class="bg-gradient-to-br from-amber-400 to-amber-600 p-2 rounded-lg text-slate-950 font-black text-lg shadow-lg shadow-amber-500/20">
+                <i class="fa-solid fa-compass-drafting"></i>
+            </div>
+            <div>
+                <div class="flex items-center gap-2">
+                    <h1 class="font-bold text-sm tracking-wide text-slate-100">MRI Layout Maker</h1>
+                    <span id="syncStatusBadge" class="text-[10px] px-2 py-0.5 rounded-full font-semibold bg-emerald-950/80 text-emerald-400 border border-emerald-800/50 flex items-center gap-1">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                        <span id="syncStatusText">Ready</span>
+                    </span>
+                    <span id="storageQuotaBadge" class="text-[10px] px-2 py-0.5 rounded-full font-mono bg-slate-800 text-slate-300 border border-slate-700 hidden sm:inline-block">
+                        0.0 KB / 1 GB
+                    </span>
+                    <span id="liveClockDisplay" class="text-[10px] font-mono text-amber-400/90 bg-slate-950 border border-slate-800 px-2 py-0.5 rounded hidden xl:inline-block">
+                        <!-- Live Time Clock -->
+                    </span>
+                </div>
+                <p class="text-[11px] text-amber-400 font-medium tracking-tight">PT Minum Rempah Indonesia <span class="text-slate-500">| CAD Shop Drawing 1:1 Presisi</span></p>
+            </div>
+        </div>
+
+        <!-- Project Selector & Action Controls -->
+        <div class="flex items-center gap-2 flex-wrap justify-end">
+            <!-- Layout Creator Field in Top Nav -->
+            <div class="flex items-center gap-1.5 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 max-w-[180px]">
+                <i class="fa-solid fa-user-pen text-amber-400 text-xs shrink-0"></i>
+                <input type="text" id="navCreatorInput" onchange="updateNavCreatorName(this.value)" class="bg-transparent text-slate-200 text-xs outline-none w-full font-medium truncate" placeholder="Nama Pembuat" title="Nama Pembuat Layout (Designer)">
+            </div>
+
+            <!-- Project Dropdown Selector -->
+            <div class="relative min-w-[150px] max-w-[210px]">
+                <select id="projectSelect" onchange="switchProject(this.value)" class="w-full bg-slate-950 border border-slate-700 text-slate-200 text-xs rounded-lg px-2.5 py-1.5 focus:border-amber-500 outline-none truncate font-medium">
+                    <option value="">-- Pilih Project Saved --</option>
+                </select>
+            </div>
+
+            <!-- Project CRUD Buttons -->
+            <button onclick="openNewProjectModal()" class="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs px-2.5 py-1.5 rounded-lg transition flex items-center gap-1 shadow-md shadow-amber-500/10" title="Project Baru">
+                <i class="fa-solid fa-plus"></i> <span class="hidden md:inline">Project Baru</span>
+            </button>
+            <button onclick="openEditProjectModal()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs px-2.5 py-1.5 rounded-lg border border-slate-700 transition flex items-center gap-1" title="Edit Informasi Project">
+                <i class="fa-solid fa-pen-to-square text-amber-400"></i> <span class="hidden md:inline">Edit</span>
+            </button>
+            <button onclick="promptDeleteProject()" class="bg-rose-950/60 hover:bg-rose-900 text-rose-300 text-xs px-2 py-1.5 rounded-lg border border-rose-800/50 transition flex items-center gap-1" title="Hapus Project">
+                <i class="fa-solid fa-trash-can"></i>
+            </button>
+            <button onclick="triggerSave()" class="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs px-2.5 py-1.5 rounded-lg shadow-md transition flex items-center gap-1" title="Simpan ke Cloud Firebase">
+                <i class="fa-solid fa-cloud-arrow-up"></i> <span class="hidden md:inline">Simpan</span>
+            </button>
+
+            <div class="h-4 w-px bg-slate-800 my-auto hidden sm:block"></div>
+
+            <!-- Document Status Selector -->
+            <div class="flex items-center gap-1 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1">
+                <span class="text-[10px] text-slate-400 uppercase font-semibold hidden lg:inline">Status:</span>
+                <select id="navDocStatus" onchange="updateDocumentStatus(this.value)" class="bg-transparent text-amber-400 text-xs font-bold outline-none cursor-pointer">
+                    <option value="APPROVED KONTRAKTOR" class="bg-slate-900 text-emerald-400">APPROVED KONTRAKTOR</option>
+                    <option value="DRAFT" class="bg-slate-900 text-amber-400">DRAFT</option>
+                    <option value="REVISI" class="bg-slate-900 text-rose-400">REVISI</option>
+                    <option value="PENDING" class="bg-slate-900 text-sky-400">PENDING</option>
+                </select>
+            </div>
+
+            <!-- WhatsApp Share Button -->
+            <button onclick="shareViaWhatsApp()" class="bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-medium px-2.5 py-1.5 rounded-lg border border-emerald-600/50 transition flex items-center gap-1 shadow-sm" title="Kirim Rekapitulasi via WhatsApp">
+                <i class="fa-brands fa-whatsapp text-sm text-emerald-300"></i> <span class="hidden lg:inline">Kirim WA</span>
+            </button>
+
+            <!-- Export PNG Blueprint -->
+            <button onclick="exportCompositePNG()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium px-2.5 py-1.5 rounded-lg border border-slate-700 transition flex items-center gap-1" title="Download Gambar PNG Blueprint Terang">
+                <i class="fa-solid fa-file-image text-amber-400"></i> <span class="hidden lg:inline">PNG Blueprint</span>
+            </button>
+
+            <!-- Direct PDF Dropdown (jsPDF Engine) -->
+            <div class="relative inline-block text-left z-[100]">
+                <button onclick="togglePdfMenu()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium px-2.5 py-1.5 rounded-lg border border-slate-700 transition flex items-center gap-1">
+                    <i class="fa-solid fa-file-pdf text-rose-400"></i> <span>Download PDF</span> <i class="fa-solid fa-chevron-down text-[10px] ml-0.5"></i>
+                </button>
+                <div id="pdfMenuDropdown" class="hidden absolute right-0 mt-1 w-48 bg-slate-900 border border-slate-700 rounded-lg shadow-2xl py-1 z-[100]">
+                    <button onclick="downloadA4PDF('portrait')" class="w-full text-left px-3 py-2 text-xs text-slate-200 hover:bg-slate-800 flex items-center gap-2">
+                        <i class="fa-solid fa-file-pdf text-rose-400"></i> Download A4 Portrait
+                    </button>
+                    <button onclick="downloadA4PDF('landscape')" class="w-full text-left px-3 py-2 text-xs text-slate-200 hover:bg-slate-800 flex items-center gap-2 border-t border-slate-800">
+                        <i class="fa-solid fa-file-pdf text-amber-400"></i> Download A4 Landscape
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- MAIN WORKSPACE -->
+    <div class="flex-1 flex overflow-hidden relative">
+
+        <!-- LEFT SIDEBAR: EQUIPMENT CATALOG -->
+        <aside id="sidebarLeft" class="w-72 bg-slate-900 border-r border-slate-800 flex flex-col shrink-0 transition-all duration-300 z-20 absolute lg:relative inset-y-0 left-0 -translate-x-full lg:translate-x-0 shadow-xl lg:shadow-none">
+            <div class="p-3 border-b border-slate-800 flex items-center justify-between bg-slate-950/50">
+                <h2 class="text-xs font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
+                    <i class="fa-solid fa-boxes-stacked"></i> Katalog Alat & Meja
+                </h2>
+                <span class="text-[10px] bg-slate-800 text-slate-300 px-2 py-0.5 rounded font-mono">Skala 1:1</span>
+            </div>
+
+            <div class="flex-1 overflow-y-auto p-3 space-y-4">
+                <!-- Area Meja & Struktur -->
+                <div>
+                    <h3 class="text-[11px] font-semibold text-slate-400 mb-2 uppercase tracking-wide flex items-center justify-between">
+                        <span>Area Meja & Struktur</span>
+                        <span class="text-[9px] text-slate-500 font-normal">Custom Grid</span>
+                    </h3>
+                    <div class="grid grid-cols-2 gap-1.5">
+                        <button onclick="addPresetTable('front')" class="p-2 bg-slate-950/70 hover:bg-slate-800 border border-slate-800 rounded-lg text-left transition group">
+                            <div class="text-xs font-semibold text-slate-200 group-hover:text-amber-400">Meja Bar Depan</div>
+                            <div class="text-[10px] text-slate-400 font-mono">60 x 430 cm</div>
+                        </button>
+                        <button onclick="addPresetTable('back')" class="p-2 bg-slate-950/70 hover:bg-slate-800 border border-slate-800 rounded-lg text-left transition group">
+                            <div class="text-xs font-semibold text-slate-200 group-hover:text-amber-400">Meja Belakang</div>
+                            <div class="text-[10px] text-slate-400 font-mono">70 x 340 cm</div>
+                        </button>
+                        <button onclick="addPresetTable('door')" class="p-2 bg-slate-950/70 hover:bg-slate-800 border border-slate-800 rounded-lg text-left transition group">
+                            <div class="text-xs font-semibold text-slate-200 group-hover:text-amber-400">Pintu Koboy</div>
+                            <div class="text-[10px] text-slate-400 font-mono">70 x 15 cm</div>
+                        </button>
+                        <button onclick="openCustomItemModal()" class="p-2 bg-amber-950/30 hover:bg-amber-900/40 border border-amber-800/50 rounded-lg text-left transition group">
+                            <div class="text-xs font-semibold text-amber-300">+ Tool Custom</div>
+                            <div class="text-[10px] text-amber-400/70 font-mono">Set W x L Manual</div>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Master Tools Catalog -->
+                <div>
+                    <div class="flex items-center justify-between mb-2">
+                        <h3 class="text-[11px] font-semibold text-slate-400 uppercase tracking-wide flex items-center gap-1.5">
+                            <span>Peralatan Standar</span>
+                            <span id="masterToolsCountBadge" class="text-[9px] bg-amber-950/80 text-amber-400 border border-amber-800/50 px-1.5 py-0.2 rounded font-mono">(14)</span>
+                        </h3>
+                        <button onclick="openMasterToolModal()" class="text-[10px] bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 px-2 py-0.5 rounded transition flex items-center gap-1 font-semibold" title="Tambah Master Tool Baru">
+                            <i class="fa-solid fa-plus text-[9px]"></i> Baru
+                        </button>
+                    </div>
+                    <div id="standardToolsList" class="space-y-1.5">
+                        <!-- Populated by JavaScript -->
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- CENTER WORKSPACE: CAD CANVAS -->
+        <main class="flex-1 flex flex-col bg-slate-950 overflow-hidden relative">
+            <!-- Canvas Control Bar -->
+            <div class="bg-slate-900/80 border-b border-slate-800 px-3 py-1.5 flex items-center justify-between text-xs z-10 shrink-0 flex-wrap gap-2">
+                <div class="flex items-center gap-3 truncate">
+                    <span class="font-bold text-amber-400 truncate max-w-[180px]" id="displayProjectName">Outlet - TKI</span>
+                    <span class="text-slate-300 font-medium text-[11px] hidden sm:inline" id="displayCreatorName">Designer: Tim MRI</span>
+                    <span class="text-slate-400 font-mono text-[11px]" id="displayCanvasDim">Dimensi: 350 x 500 cm</span>
+                    <span class="text-slate-500 font-mono text-[10px] hidden md:inline" id="displayProjectId">ID: MRI-2026-001</span>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <!-- Snap Grid Toggle -->
+                    <label class="flex items-center gap-1.5 text-[11px] text-slate-300 cursor-pointer select-none">
+                        <input type="checkbox" id="chkSnapGrid" checked onchange="toggleSnapGrid(this.checked)" class="rounded bg-slate-950 border-slate-700 text-amber-500 focus:ring-0">
+                        <span>Snap (5cm)</span>
+                    </label>
+
+                    <div class="h-3 w-px bg-slate-800"></div>
+
+                    <!-- Zoom Controls -->
+                    <button onclick="changeZoom(-0.1)" class="w-6 h-6 bg-slate-800 hover:bg-slate-700 rounded text-slate-200 flex items-center justify-center font-bold" title="Zoom Out">-</button>
+                    <span id="lblZoomLevel" class="font-mono text-[11px] text-slate-300 w-10 text-center">100%</span>
+                    <button onclick="changeZoom(0.1)" class="w-6 h-6 bg-slate-800 hover:bg-slate-700 rounded text-slate-200 flex items-center justify-center font-bold" title="Zoom In">+</button>
+                    <button onclick="resetZoomFit()" class="px-2 py-0.5 bg-slate-800 hover:bg-slate-700 text-[10px] font-semibold text-amber-400 rounded" title="Fit Screen">Fit</button>
+
+                    <div class="h-3 w-px bg-slate-800"></div>
+
+                    <!-- Undo Button -->
+                    <button onclick="undoLastAction()" class="px-2 py-0.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded text-[11px] flex items-center gap-1" title="Undo (Ctrl+Z)">
+                        <i class="fa-solid fa-rotate-left text-amber-400"></i> Undo
+                    </button>
+
+                    <button onclick="promptClearCanvas()" class="px-2 py-0.5 bg-rose-950/60 hover:bg-rose-900 text-rose-300 text-[10px] rounded border border-rose-800/40">Kosongkan</button>
+                </div>
+            </div>
+
+            <!-- Canvas Viewport with Top Padding so 0cm ruler is never cut off -->
+            <div id="canvasViewport" class="flex-1 overflow-auto relative p-8 pt-10 pb-24 flex justify-start items-start">
+                <div id="canvasContainer" class="relative shadow-2xl transition-transform duration-75 origin-top-left my-auto mx-auto border-2 border-slate-700 rounded">
+                    <!-- HTML5 Canvas Element -->
+                    <canvas id="cadCanvas" class="block cursor-crosshair rounded"></canvas>
+                </div>
+            </div>
+
+            <!-- Bottom Status Bar -->
+            <div class="bg-slate-900 border-t border-slate-800 px-3 py-1 flex items-center justify-between text-[11px] text-slate-400 shrink-0">
+                <div class="flex items-center gap-4">
+                    <span><i class="fa-solid fa-mouse-pointer text-amber-400"></i> Klik / Drag Alat</span>
+                    <span><i class="fa-solid fa-arrows-rotate text-cyan-400"></i> Double Click / [R] Rotasi</span>
+                    <span><i class="fa-solid fa-layer-group text-emerald-400"></i> Shift + Klik Multi Select</span>
+                </div>
+                <div class="font-mono text-[10px] text-slate-500" id="mouseCoordDisplay">
+                    X: 0 cm | Y: 0 cm
+                </div>
+            </div>
+        </main>
+
+        <!-- RIGHT SIDEBAR: INSPECTOR & PATOKAN KONTRAKTOR -->
+        <aside id="sidebarRight" class="w-80 bg-slate-900 border-l border-slate-800 flex flex-col shrink-0 transition-all duration-300 z-20 absolute lg:relative inset-y-0 right-0 translate-x-full lg:translate-x-0 shadow-xl lg:shadow-none">
+            <!-- Tab Headers -->
+            <div class="flex border-b border-slate-800 bg-slate-950/80">
+                <button id="btnTabInspect" onclick="switchRightTab('inspect')" class="flex-1 py-2 text-xs font-semibold text-amber-400 border-b-2 border-amber-400 transition">
+                    <i class="fa-solid fa-sliders"></i> Properti Item
+                </button>
+                <button id="btnTabBom" onclick="switchRightTab('bom')" class="flex-1 py-2 text-xs font-medium text-slate-400 border-b-2 border-transparent hover:text-slate-200 transition">
+                    <i class="fa-solid fa-list-check"></i> Patokan Kontraktor (<span id="totalItemsCount">0</span>)
+                </button>
+            </div>
+
+            <!-- TAB 1: INSPECTOR PANEL -->
+            <div id="contentTabInspect" class="flex-1 overflow-y-auto p-3 space-y-4">
+                <div id="noSelectionMsg" class="text-center py-12 text-slate-500 text-xs">
+                    <i class="fa-solid fa-hand-pointer text-2xl mb-2 block opacity-40"></i>
+                    Klik salah satu meja, dinding, atau peralatan pada denah untuk mengubah ukuran, posisi, warna, dan bentuknya.
+                </div>
+
+                <div id="selectionInspector" class="hidden space-y-3">
+                    <div class="flex items-center justify-between pb-2 border-b border-slate-800">
+                        <div class="flex items-center gap-2">
+                            <span id="inspectColorBadge" class="w-3.5 h-3.5 rounded-full border border-slate-400 shadow-sm"></span>
+                            <h3 class="text-xs font-bold text-slate-100 truncate max-w-[150px]" id="inspectTitle">Properti Alat</h3>
+                        </div>
+                        <span id="inspectTypeBadge" class="text-[9px] bg-amber-950 text-amber-300 border border-amber-800/50 px-1.5 py-0.5 rounded font-mono uppercase">Item</span>
+                    </div>
+
+                    <!-- Label / Nama -->
+                    <div>
+                        <label class="block text-[10px] font-semibold text-slate-400 uppercase mb-1">Nama / Label Item</label>
+                        <input type="text" id="inpLabel" oninput="updateItemProperties()" class="w-full bg-slate-950 border border-slate-700 text-xs text-slate-100 rounded px-2.5 py-1.5 focus:border-amber-500 outline-none">
+                    </div>
+
+                    <!-- Geometry Shape -->
+                    <div>
+                        <label class="block text-[10px] font-semibold text-slate-400 uppercase mb-1">Bentuk Geometri</label>
+                        <select id="inpShape" onchange="updateItemProperties()" class="w-full bg-slate-950 border border-slate-700 text-xs text-slate-100 rounded px-2.5 py-1.5 focus:border-amber-500 outline-none">
+                            <option value="rectangle">Kotak / Persegi Panjang</option>
+                            <option value="circle">Tabung / Lingkaran</option>
+                        </select>
+                    </div>
+
+                    <!-- Dimensions (W x H) -->
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-[10px] font-semibold text-slate-400 uppercase mb-1" id="lblWidthDim">Lebar / Ø (cm)</label>
+                            <input type="number" id="inpWidth" min="1" max="1000" oninput="updateItemProperties()" class="w-full bg-slate-950 border border-slate-700 text-xs font-mono text-slate-100 rounded px-2 py-1.5 focus:border-amber-500 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-semibold text-slate-400 uppercase mb-1" id="lblHeightDim">Panjang (cm)</label>
+                            <input type="number" id="inpHeight" min="1" max="1000" oninput="updateItemProperties()" class="w-full bg-slate-950 border border-slate-700 text-xs font-mono text-slate-100 rounded px-2 py-1.5 focus:border-amber-500 outline-none">
+                        </div>
+                    </div>
+
+                    <!-- Wall Coordinates (X, Y) -->
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-[10px] font-semibold text-slate-400 uppercase mb-1">Jarak Dinding X (cm)</label>
+                            <input type="number" id="inpPosX" min="0" oninput="updateItemProperties()" class="w-full bg-slate-950 border border-slate-700 text-xs font-mono text-slate-100 rounded px-2 py-1.5 focus:border-amber-500 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-semibold text-slate-400 uppercase mb-1">Jarak Dinding Y (cm)</label>
+                            <input type="number" id="inpPosY" min="0" oninput="updateItemProperties()" class="w-full bg-slate-950 border border-slate-700 text-xs font-mono text-slate-100 rounded px-2 py-1.5 focus:border-amber-500 outline-none">
+                        </div>
+                    </div>
+
+                    <!-- Rotation Slider -->
+                    <div>
+                        <div class="flex justify-between text-[10px] font-semibold text-slate-400 uppercase mb-1">
+                            <span>Sudut Rotasi</span>
+                            <span id="lblRotation" class="text-amber-400 font-mono">0°</span>
+                        </div>
+                        <input type="range" id="inpRotation" min="0" max="360" step="15" value="0" oninput="updateItemProperties()" class="w-full accent-amber-500 bg-slate-950 h-1.5 rounded cursor-pointer">
+                    </div>
+
+                    <!-- Color Picker & Hex Code -->
+                    <div>
+                        <label class="block text-[10px] font-semibold text-slate-400 uppercase mb-1">Warna Komponen</label>
+                        <div class="flex items-center gap-2">
+                            <input type="color" id="inpColor" oninput="syncColorInput(this.value)" class="w-9 h-8 bg-slate-950 border border-slate-700 rounded cursor-pointer p-0.5">
+                            <input type="text" id="inpColorHex" oninput="syncColorText(this.value)" class="flex-1 bg-slate-950 border border-slate-700 text-xs font-mono text-slate-100 rounded px-2.5 py-1.5 focus:border-amber-500 outline-none uppercase" placeholder="#FFFFFF">
+                        </div>
+                    </div>
+
+                    <!-- Action Buttons -->
+                    <div class="pt-3 border-t border-slate-800 space-y-2">
+                        <div class="grid grid-cols-2 gap-2">
+                            <button onclick="rotateSelected(90)" class="bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs py-1.5 rounded border border-slate-700 transition flex items-center justify-center gap-1">
+                                <i class="fa-solid fa-rotate-right text-cyan-400"></i> Putar 90°
+                            </button>
+                            <button onclick="duplicateSelected()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs py-1.5 rounded border border-slate-700 transition flex items-center justify-center gap-1">
+                                <i class="fa-solid fa-copy text-amber-400"></i> Duplikasi
+                            </button>
+                        </div>
+                        <button onclick="deleteSelectedItems()" class="w-full bg-rose-950/80 hover:bg-rose-900 text-rose-200 text-xs font-semibold py-2 rounded border border-rose-800 transition flex items-center justify-center gap-1">
+                            <i class="fa-solid fa-trash-can"></i> Hapus Item Terpilih
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 2: PATOKAN KONTRAKTOR (BOM TABLE LIST) -->
+            <div id="contentTabBom" class="flex-1 overflow-y-auto p-3 hidden space-y-2">
+                <div class="text-[11px] text-slate-400 bg-slate-950 p-2 rounded border border-slate-800 mb-2">
+                    <i class="fa-solid fa-info-circle text-amber-400"></i> Klik item pada daftar untuk menyorot posisinya di canvas denah.
+                </div>
+                <div id="bomList" class="space-y-2">
+                    <!-- Populated dynamically by updateBomList() -->
+                </div>
+            </div>
+        </aside>
+    </div>
+
+    <!-- MODAL 1: NEW PROJECT -->
+    <div id="modalNewProject" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-xl max-w-md w-full p-5 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                <h3 class="text-sm font-bold text-amber-400 uppercase tracking-wider flex items-center gap-2">
+                    <i class="fa-solid fa-folder-plus"></i> Buat Project Denah Baru
+                </h3>
+                <button onclick="closeModal('modalNewProject')" class="text-slate-400 hover:text-slate-200"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+
+            <div class="space-y-3 text-xs">
+                <div>
+                    <label class="block font-semibold text-slate-300 mb-1">Nama Outlet / Project</label>
+                    <input type="text" id="newProjName" class="w-full bg-slate-950 border border-slate-700 rounded px-3 py-2 text-slate-100 focus:border-amber-500 outline-none" placeholder="Contoh: Outlet Bandung - TKI">
+                </div>
+                <div>
+                    <label class="block font-semibold text-slate-300 mb-1">Nama Pembuat Layout (Designer)</label>
+                    <input type="text" id="newProjCreator" class="w-full bg-slate-950 border border-slate-700 rounded px-3 py-2 text-slate-100 focus:border-amber-500 outline-none" value="Tim Designer MRI">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block font-semibold text-slate-300 mb-1">Lebar Canvas (cm)</label>
+                        <input type="number" id="newProjWidth" class="w-full bg-slate-950 border border-slate-700 rounded px-3 py-2 text-slate-100 font-mono focus:border-amber-500 outline-none" value="350">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-300 mb-1">Panjang Canvas (cm)</label>
+                        <input type="number" id="newProjHeight" class="w-full bg-slate-950 border border-slate-700 rounded px-3 py-2 text-slate-100 font-mono focus:border-amber-500 outline-none" value="500">
+                    </div>
+                </div>
+                <div>
+                    <label class="block font-semibold text-slate-300 mb-1">Status Dokumen</label>
+                    <select id="newProjStatus" class="w-full bg-slate-950 border border-slate-700 rounded px-3 py-2 text-slate-100 focus:border-amber-500 outline-none">
+                        <option value="APPROVED KONTRAKTOR">APPROVED KONTRAKTOR</option>
+                        <option value="DRAFT">DRAFT</option>
+                        <option value="REVISI">REVISI</option>
+                        <option value="PENDING">PENDING</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="flex justify-end gap-2 pt-2 border-t border-slate-800">
+                <button onclick="closeModal('modalNewProject')" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded text-xs font-semibold">Batal</button>
+                <button onclick="confirmCreateNewProject()" class="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 rounded text-xs font-bold">Buat Project</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 2: EDIT PROJECT -->
+    <div id="modalEditProject" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-xl max-w-md w-full p-5 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                <h3 class="text-sm font-bold text-amber-400 uppercase tracking-wider flex items-center gap-2">
+                    <i class="fa-solid fa-pen-to-square"></i> Edit Informasi Project
+                </h3>
+                <button onclick="closeModal('modalEditProject')" class="text-slate-400 hover:text-slate-200"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+
+            <div class="space-y-3 text-xs">
+                <div>
+                    <label class="block font-semibold text-slate-300 mb-1">Nama Outlet / Project</label>
+                    <input type="text" id="editProjName" class="w-full bg-slate-950 border border-slate-700 rounded px-3 py-2 text-slate-100 focus:border-amber-500 outline-none">
+                </div>
+                <div>
+                    <label class="block font-semibold text-slate-300 mb-1">Nama Pembuat Layout (Designer)</label>
+                    <input type="text" id="editProjCreator" class="w-full bg-slate-950 border border-slate-700 rounded px-3 py-2 text-slate-100 focus:border-amber-500 outline-none">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block font-semibold text-slate-300 mb-1">Lebar Canvas (cm)</label>
+                        <input type="number" id="editProjWidth" class="w-full bg-slate-950 border border-slate-700 rounded px-3 py-2 text-slate-100 font-mono focus:border-amber-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-300 mb-1">Panjang Canvas (cm)</label>
+                        <input type="number" id="editProjHeight" class="w-full bg-slate-950 border border-slate-700 rounded px-3 py-2 text-slate-100 font-mono focus:border-amber-500 outline-none">
+                    </div>
+                </div>
+                <div>
+                    <label class="block font-semibold text-slate-300 mb-1">Status Dokumen</label>
+                    <select id="editProjStatus" class="w-full bg-slate-950 border border-slate-700 rounded px-3 py-2 text-slate-100 focus:border-amber-500 outline-none">
+                        <option value="APPROVED KONTRAKTOR">APPROVED KONTRAKTOR</option>
+                        <option value="DRAFT">DRAFT</option>
+                        <option value="REVISI">REVISI</option>
+                        <option value="PENDING">PENDING</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="flex justify-end gap-2 pt-2 border-t border-slate-800">
+                <button onclick="closeModal('modalEditProject')" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded text-xs font-semibold">Batal</button>
+                <button onclick="confirmEditProject()" class="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 rounded text-xs font-bold">Simpan Perubahan</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 3: CUSTOM ITEM MANUAL -->
+    <div id="modalCustomItem" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-xl max-w-sm w-full p-5 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                <h3 class="text-sm font-bold text-amber-400 uppercase tracking-wider flex items-center gap-2">
+                    <i class="fa-solid fa-cube"></i> Tambah Peralatan Custom
+                </h3>
+                <button onclick="closeModal('modalCustomItem')" class="text-slate-400 hover:text-slate-200"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+
+            <div class="space-y-3 text-xs">
+                <div>
+                    <label class="block font-semibold text-slate-300 mb-1">Nama Alat</label>
+                    <input type="text" id="custItemName" class="w-full bg-slate-950 border border-slate-700 rounded px-3 py-2 text-slate-100 focus:border-amber-500 outline-none" placeholder="Contoh: Showcase Kopi">
+                </div>
+                <div>
+                    <label class="block font-semibold text-slate-300 mb-1">Bentuk Geometri</label>
+                    <select id="custItemShape" class="w-full bg-slate-950 border border-slate-700 rounded px-3 py-2 text-slate-100 focus:border-amber-500 outline-none">
+                        <option value="rectangle">Kotak / Persegi Panjang</option>
+                        <option value="circle">Tabung / Lingkaran</option>
+                    </select>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block font-semibold text-slate-300 mb-1">Lebar / Ø (cm)</label>
+                        <input type="number" id="custItemWidth" class="w-full bg-slate-950 border border-slate-700 rounded px-3 py-2 text-slate-100 font-mono focus:border-amber-500 outline-none" value="50">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-300 mb-1">Panjang (cm)</label>
+                        <input type="number" id="custItemHeight" class="w-full bg-slate-950 border border-slate-700 rounded px-3 py-2 text-slate-100 font-mono focus:border-amber-500 outline-none" value="50">
+                    </div>
+                </div>
+                <div>
+                    <label class="block font-semibold text-slate-300 mb-1">Warna</label>
+                    <input type="color" id="custItemColor" class="w-full h-9 bg-slate-950 border border-slate-700 rounded p-1 cursor-pointer" value="#0284c7">
+                </div>
+            </div>
+
+            <div class="flex justify-end gap-2 pt-2 border-t border-slate-800">
+                <button onclick="closeModal('modalCustomItem')" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded text-xs font-semibold">Batal</button>
+                <button onclick="confirmAddCustomItem()" class="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 rounded text-xs font-bold">Tambahkan ke Denah</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 4: CUSTOM CONFIRMATION MODAL (No Native alert/confirm) -->
+    <div id="modalConfirmAction" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-xl max-w-sm w-full p-5 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                <h3 class="text-sm font-bold text-amber-400 uppercase tracking-wider flex items-center gap-2" id="confirmModalTitle">
+                    <i class="fa-solid fa-triangle-exclamation text-rose-400"></i> Konfirmasi Tindakan
+                </h3>
+                <button onclick="closeModal('modalConfirmAction')" class="text-slate-400 hover:text-slate-200"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+
+            <p class="text-xs text-slate-300" id="confirmModalMessage">Apakah Anda yakin ingin melanjutkan tindakan ini?</p>
+
+            <div class="flex justify-end gap-2 pt-2 border-t border-slate-800">
+                <button onclick="closeModal('modalConfirmAction')" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded text-xs font-semibold">Batal</button>
+                <button id="btnConfirmModalAction" class="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white rounded text-xs font-bold">Lanjutkan</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 5: MASTER TOOL CRUD -->
+    <div id="modalMasterTool" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-xl max-w-sm w-full p-5 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                <h3 class="text-sm font-bold text-amber-400 uppercase tracking-wider flex items-center gap-2" id="modalMasterToolTitle">
+                    <i class="fa-solid fa-screwdriver-wrench"></i> Tambah Master Tool
+                </h3>
+                <button onclick="closeModal('modalMasterTool')" class="text-slate-400 hover:text-slate-200"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+
+            <input type="hidden" id="masterToolEditId" value="">
+
+            <div class="space-y-3 text-xs">
+                <div>
+                    <label class="block font-semibold text-slate-300 mb-1">Nama Peralatan Master</label>
+                    <input type="text" id="masterToolName" class="w-full bg-slate-950 border border-slate-700 rounded px-3 py-2 text-slate-100 focus:border-amber-500 outline-none" placeholder="Contoh: Espresso Machine 2 Group">
+                </div>
+                <div>
+                    <label class="block font-semibold text-slate-300 mb-1">Bentuk Geometri</label>
+                    <select id="masterToolShape" class="w-full bg-slate-950 border border-slate-700 rounded px-3 py-2 text-slate-100 focus:border-amber-500 outline-none">
+                        <option value="rectangle">Kotak / Persegi Panjang</option>
+                        <option value="circle">Tabung / Lingkaran</option>
+                    </select>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block font-semibold text-slate-300 mb-1">Lebar / Ø (cm)</label>
+                        <input type="number" id="masterToolWidth" class="w-full bg-slate-950 border border-slate-700 rounded px-3 py-2 text-slate-100 font-mono focus:border-amber-500 outline-none" value="60">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-300 mb-1">Panjang (cm)</label>
+                        <input type="number" id="masterToolHeight" class="w-full bg-slate-950 border border-slate-700 rounded px-3 py-2 text-slate-100 font-mono focus:border-amber-500 outline-none" value="50">
+                    </div>
+                </div>
+                <div>
+                    <label class="block font-semibold text-slate-300 mb-1">Warna Standar</label>
+                    <input type="color" id="masterToolColor" class="w-full h-9 bg-slate-950 border border-slate-700 rounded p-1 cursor-pointer" value="#d97706">
+                </div>
+            </div>
+
+            <div class="flex justify-end gap-2 pt-2 border-t border-slate-800">
+                <button onclick="closeModal('modalMasterTool')" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded text-xs font-semibold">Batal</button>
+                <button onclick="saveMasterTool()" class="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 rounded text-xs font-bold">Simpan Master</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- GLOBAL MASTER DATA & FIREBASE SCRIPT MODULE -->
+    <script>
+        // Global Standard Equipment Master Catalog
+        window.STANDARD_EQUIPMENT = [
+            { id: 'sink', name: 'Sink', shape: 'rectangle', width: 58, height: 58, color: '#0284c7' },
+            { id: 'cup_sealer', name: 'Cup Sealer', shape: 'rectangle', width: 40, height: 27, color: '#d97706' },
+            { id: 'gn_pan', name: 'GN Pan (18)', shape: 'rectangle', width: 37, height: 104, color: '#6366f1' },
+            { id: 'water_boiler', name: 'Water Boiler', shape: 'circle', width: 35, height: 35, color: '#f43f5e' },
+            { id: 'water_jug', name: 'Water Jug', shape: 'circle', width: 24, height: 24, color: '#06b6d4' },
+            { id: 'kompor', name: 'Kompor', shape: 'rectangle', width: 44, height: 33, color: '#10b981' },
+            { id: 'cash_drawer', name: 'Cash Drawer', shape: 'rectangle', width: 42, height: 41, color: '#8b5cf6' },
+            { id: 'cup_holder', name: 'Cup Holder', shape: 'rectangle', width: 37, height: 12, color: '#ec4899' },
+            { id: 'show_case', name: 'Show Case', shape: 'rectangle', width: 32, height: 35, color: '#14b8a6' },
+            { id: 'meja_kasir', name: 'Meja Kasir', shape: 'rectangle', width: 60, height: 70, color: '#f59e0b' },
+            { id: 'ice_bin', name: 'Ice Bin', shape: 'rectangle', width: 48, height: 48, color: '#0ea5e9' },
+            { id: 'water_dispenser', name: 'Water Juice Dispenser', shape: 'rectangle', width: 64, height: 45, color: '#a855f7' },
+            { id: 'botol_master', name: 'Botol Master', shape: 'circle', width: 6, height: 6, color: '#eab308' },
+            { id: 'botol_gula', name: 'Botol Gula', shape: 'circle', width: 9, height: 9, color: '#84cc16' }
+        ];
+
+        window.masterEquipmentList = [...window.STANDARD_EQUIPMENT];
+    </script>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, doc, setDoc, getDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Firebase Configuration
+        const firebaseConfig = {
+            apiKey: "AIzaSyDxDqwZ2j5WH6rkELsiw48DVRXOT7SqOW8",
+            authDomain: "mrilayoutmaker.firebaseapp.com",
+            projectId: "mrilayoutmaker",
+            storageBucket: "mrilayoutmaker.firebasestorage.app",
+            messagingSenderId: "405618505681",
+            appId: "1:405618505681:web:1ff7b3589ec0b682d392f0",
+            measurementId: "G-1D089RLSZ9"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+        const auth = getAuth(app);
+        const appId = 'mrilayoutmaker';
+
+        let currentUser = null;
+
+        // Auto Anonymous Auth
+        onAuthStateChanged(auth, async (user) => {
+            if (user) {
+                currentUser = user;
+                updateSyncBadge('Ready', 'emerald');
+            } else {
+                try {
+                    const res = await signInAnonymously(auth);
+                    currentUser = res.user;
+                } catch (err) {
+                    console.error("Auth error:", err);
+                }
+            }
+            listenToProjectsList();
+            listenToMasterTools();
+        });
+
+        // Ensure Auth Helper
+        async function ensureAuth() {
+            if (auth.currentUser) return auth.currentUser;
+            const res = await signInAnonymously(auth);
+            return res.user;
+        }
+
+        // Firebase Real-time Listener for Master Equipment Tools Catalog
+        function listenToMasterTools() {
+            const colRef = collection(db, 'artifacts', appId, 'public', 'data', 'master_tools');
+            onSnapshot(colRef, (snapshot) => {
+                if (!snapshot.empty) {
+                    const cloudTools = [];
+                    snapshot.forEach((docSnap) => {
+                        const data = docSnap.data();
+                        cloudTools.push({
+                            id: docSnap.id,
+                            name: data.name || 'Master Tool',
+                            shape: data.shape || 'rectangle',
+                            width: Number(data.width || 30),
+                            height: Number(data.height || 30),
+                            color: data.color || '#d97706'
+                        });
+                    });
+                    window.masterEquipmentList = cloudTools;
+                } else {
+                    window.masterEquipmentList = [...window.STANDARD_EQUIPMENT];
+                }
+                if (typeof window.renderStandardToolsCatalog === 'function') {
+                    window.renderStandardToolsCatalog();
+                }
+            }, (err) => {
+                console.error("Master tools snapshot error:", err);
+                window.masterEquipmentList = [...window.STANDARD_EQUIPMENT];
+                if (typeof window.renderStandardToolsCatalog === 'function') {
+                    window.renderStandardToolsCatalog();
+                }
+            });
+        }
+
+        // Save Master Tool to Firebase
+        window.saveMasterToolToFirebase = async function(toolData) {
+            try {
+                updateSyncBadge('Saving Master...', 'amber');
+                await ensureAuth();
+
+                const toolId = toolData.id || ('tool_' + Date.now());
+                const payload = {
+                    id: toolId,
+                    name: toolData.name || 'Master Tool',
+                    shape: toolData.shape || 'rectangle',
+                    width: Number(toolData.width || 30),
+                    height: Number(toolData.height || 30),
+                    color: toolData.color || '#d97706',
+                    updatedAt: new Date().toISOString()
+                };
+
+                const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'master_tools', toolId);
+                await setDoc(docRef, payload);
+                updateSyncBadge('Ready', 'emerald');
+            } catch (err) {
+                console.error("Save master tool error:", err);
+                updateSyncBadge('Master Save Error', 'rose');
+            }
+        };
+
+        // Delete Master Tool from Firebase
+        window.deleteMasterToolFromFirebase = async function(toolId) {
+            try {
+                updateSyncBadge('Deleting Master...', 'amber');
+                await ensureAuth();
+
+                const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'master_tools', toolId);
+                await deleteDoc(docRef);
+                updateSyncBadge('Ready', 'emerald');
+            } catch (err) {
+                console.error("Delete master tool error:", err);
+                updateSyncBadge('Delete Error', 'rose');
+            }
+        };
+
+        // LocalStorage Fallback Helper
+        function saveToLocalStorage(proj, items) {
+            try {
+                const stored = JSON.parse(localStorage.getItem('mri_local_projects') || '{}');
+                stored[proj.id] = { project: proj, items: items, updatedAt: new Date().toISOString() };
+                localStorage.setItem('mri_local_projects', JSON.stringify(stored));
+            } catch(e) {
+                console.warn("LocalStorage error", e);
+            }
+        }
+
+        function getFromLocalStorage() {
+            try {
+                return JSON.parse(localStorage.getItem('mri_local_projects') || '{}');
+            } catch(e) {
+                return {};
+            }
+        }
+
+        // Firebase Project Snapshot Listener
+        function listenToProjectsList() {
+            const colRef = collection(db, 'artifacts', appId, 'public', 'data', 'projects');
+            onSnapshot(colRef, (snapshot) => {
+                const select = document.getElementById('projectSelect');
+                if (!select) return;
+
+                const currentVal = select.value;
+                select.innerHTML = '<option value="">-- Pilih Project Saved --</option>';
+
+                let totalBytes = 0;
+                let projCount = 0;
+                const cloudMap = {};
+
+                snapshot.forEach((docSnap) => {
+                    const data = docSnap.data();
+                    projCount++;
+                    totalBytes += JSON.stringify(data).length;
+                    cloudMap[docSnap.id] = data;
+
+                    const opt = document.createElement('option');
+                    opt.value = docSnap.id;
+                    opt.innerText = `${data.name || 'Project'} (${data.widthCm || 350}x${data.heightCm || 500}cm)`;
+                    select.appendChild(opt);
+                });
+
+                // Merge LocalStorage Fallback Items
+                const localMap = getFromLocalStorage();
+                Object.keys(localMap).forEach(locId => {
+                    if (!cloudMap[locId]) {
+                        projCount++;
+                        const data = localMap[locId].project;
+                        const opt = document.createElement('option');
+                        opt.value = locId;
+                        opt.innerText = `[Lokal] ${data.name || 'Project'} (${data.widthCm || 350}x${data.heightCm || 500}cm)`;
+                        select.appendChild(opt);
+                    }
+                });
+
+                if (currentVal) select.value = currentVal;
+
+                // Update Storage Indicator
+                const kb = (totalBytes / 1024).toFixed(1);
+                const badge = document.getElementById('storageQuotaBadge');
+                if (badge) badge.innerText = `${kb} KB / 1 GB (${projCount} Proj)`;
+            }, (err) => {
+                console.error("Snapshot error:", err);
+            });
+        }
+
+        // Debounce Auto-Save Helper
+        let autoSaveTimer = null;
+        window.saveProjectToFirebase = async function() {
+            if (autoSaveTimer) clearTimeout(autoSaveTimer);
+            autoSaveTimer = setTimeout(async () => {
+                try {
+                    updateSyncBadge('Saving...', 'amber');
+                    await ensureAuth();
+
+                    const proj = window.currentProject;
+                    if (!proj || !proj.id) return;
+
+                    const cleanItems = (window.items || []).map(item => ({
+                        id: String(item.id || ''),
+                        name: String(item.name || 'Item'),
+                        label: String(item.label || item.name || 'Item'),
+                        shape: String(item.shape || 'rectangle'),
+                        width: Number(item.width || 10),
+                        height: Number(item.height || 10),
+                        x: Number(item.x || 0),
+                        y: Number(item.y || 0),
+                        rotation: Number(item.rotation || 0),
+                        color: String(item.color || '#334155'),
+                        type: String(item.type || 'equipment')
+                    }));
+
+                    const payload = {
+                        id: proj.id,
+                        name: proj.name || 'Outlet Layout',
+                        widthCm: Number(proj.widthCm || 350),
+                        heightCm: Number(proj.heightCm || 500),
+                        status: proj.status || 'APPROVED KONTRAKTOR',
+                        creator: proj.creator || 'Tim Designer MRI',
+                        updatedAt: new Date().toISOString(),
+                        items: cleanItems
+                    };
+
+                    // Dual-save to LocalStorage and Firebase
+                    saveToLocalStorage(proj, cleanItems);
+
+                    const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'projects', proj.id);
+                    await setDoc(docRef, payload);
+
+                    updateSyncBadge('Ready', 'emerald');
+                } catch (err) {
+                    console.error("Save error:", err);
+                    updateSyncBadge('Ready', 'emerald');
+                }
+            }, 400);
+        };
+
+        // Load Project from Firestore / LocalStorage
+        window.switchProject = async function(docId) {
+            if (!docId) return;
+            try {
+                updateSyncBadge('Loading...', 'amber');
+                await ensureAuth();
+
+                let data = null;
+                const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'projects', docId);
+                const snap = await getDoc(docRef);
+
+                if (snap.exists()) {
+                    data = snap.data();
+                } else {
+                    const localMap = getFromLocalStorage();
+                    if (localMap[docId]) {
+                        data = localMap[docId].project;
+                        data.items = localMap[docId].items;
+                    }
+                }
+
+                if (data) {
+                    window.currentProject = {
+                        id: data.id || docId,
+                        name: data.name || 'Outlet Layout',
+                        widthCm: data.widthCm || 350,
+                        heightCm: data.heightCm || 500,
+                        status: data.status || 'APPROVED KONTRAKTOR',
+                        creator: data.creator || 'Tim Designer MRI'
+                    };
+                    window.items = data.items || [];
+                    window.selectedItemIds.clear();
+
+                    if (typeof window.updateProjectInfoUI === 'function') window.updateProjectInfoUI();
+                    if (typeof window.renderCanvas === 'function') window.renderCanvas();
+                    if (typeof window.updateBomList === 'function') window.updateBomList();
+                    if (typeof window.updateInspector === 'function') window.updateInspector();
+                    updateSyncBadge('Ready', 'emerald');
+                }
+            } catch (err) {
+                console.error("Load error:", err);
+                updateSyncBadge('Error', 'rose');
+            }
+        };
+
+        // Delete Project from Firestore & LocalStorage
+        window.deleteProjectFromFirebase = async function() {
+            const proj = window.currentProject;
+            if (!proj || !proj.id) return;
+
+            try {
+                updateSyncBadge('Deleting...', 'rose');
+                await ensureAuth();
+
+                // Delete from LocalStorage
+                try {
+                    const localMap = getFromLocalStorage();
+                    delete localMap[proj.id];
+                    localStorage.setItem('mri_local_projects', JSON.stringify(localMap));
+                } catch(e) {}
+
+                // Delete from Firebase
+                const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'projects', proj.id);
+                await deleteDoc(docRef);
+
+                // Reset local state to clean project
+                const newId = 'MRI-' + new Date().getFullYear() + '-' + Math.random().toString(36).substr(2, 4).toUpperCase();
+                window.currentProject = {
+                    id: newId,
+                    name: 'Outlet Baru',
+                    widthCm: 350,
+                    heightCm: 500,
+                    status: 'DRAFT',
+                    creator: 'Tim Designer MRI'
+                };
+                window.items = [];
+                window.selectedItemIds.clear();
+
+                if (typeof window.updateProjectInfoUI === 'function') window.updateProjectInfoUI();
+                if (typeof window.renderCanvas === 'function') window.renderCanvas();
+                if (typeof window.updateBomList === 'function') window.updateBomList();
+                if (typeof window.updateInspector === 'function') window.updateInspector();
+
+                const select = document.getElementById('projectSelect');
+                if (select) select.value = '';
+
+                updateSyncBadge('Ready', 'emerald');
+            } catch (err) {
+                console.error("Delete error:", err);
+                updateSyncBadge('Delete Error', 'rose');
+            }
+        };
+
+        function updateSyncBadge(msg, color) {
+            const txt = document.getElementById('syncStatusText');
+            const badge = document.getElementById('syncStatusBadge');
+            if (txt) txt.innerText = msg;
+            if (badge) {
+                badge.className = `text-[10px] px-2 py-0.5 rounded-full font-semibold border flex items-center gap-1 ${
+                    color === 'emerald' ? 'bg-emerald-950/80 text-emerald-400 border-emerald-800/50' :
+                    color === 'amber' ? 'bg-amber-950/80 text-amber-400 border-amber-800/50' :
+                    'bg-rose-950/80 text-rose-400 border-rose-800/50'
+                }`;
+            }
+        }
+    </script>
+
+    <!-- APPLICATION LOGIC ENGINE -->
+    <script>
+        // GLOBAL STATE ENGINE
+        window.currentProject = {
+            id: 'MRI-2026-001',
+            name: 'Outlet Utama - TKI',
+            widthCm: 350,
+            heightCm: 500,
+            status: 'APPROVED KONTRAKTOR',
+            creator: 'Tim Designer MRI'
+        };
+
+        window.items = [];
+        window.selectedItemIds = new Set();
+        window.historyStack = [];
+        window.zoomLevel = 1.0;
+        window.snapToGrid = true;
+        window.gridSizeCm = 5;
+        window.scalePxPerCm = 2.5;
+
+        // INITIALIZATION
+        window.onload = function() {
+            renderStandardToolsCatalog();
+            updateProjectInfoUI();
+            setupCanvasEngine();
+            pushHistoryState();
+            startLiveClock();
+
+            // Default canvas is clean & empty with welcome watermark
+            window.items = [];
+            window.renderCanvas();
+            window.updateBomList();
+
+            // Auto fit zoom
+            resetZoomFit();
+        };
+
+        // Live Real-time Clock System
+        function startLiveClock() {
+            function tick() {
+                const clockEl = document.getElementById('liveClockDisplay');
+                if (!clockEl) return;
+                const now = new Date();
+                const dateStr = now.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
+                const timeStr = now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+                clockEl.innerHTML = `<i class="fa-regular fa-clock text-amber-400 mr-1"></i>${dateStr} | ${timeStr} WIB`;
+            }
+            tick();
+            setInterval(tick, 1000);
+        }
+
+        // UI Update Helpers
+        function updateProjectInfoUI() {
+            const p = window.currentProject;
+            document.getElementById('displayProjectName').innerText = p.name;
+            document.getElementById('displayCreatorName').innerText = `Designer: ${p.creator || 'Tim MRI'}`;
+            document.getElementById('displayCanvasDim').innerText = `Dimensi: ${p.widthCm} x ${p.heightCm} cm`;
+            document.getElementById('displayProjectId').innerText = `ID: ${p.id}`;
+
+            const navCreator = document.getElementById('navCreatorInput');
+            if (navCreator) navCreator.value = p.creator || 'Tim Designer MRI';
+
+            const statusNav = document.getElementById('navDocStatus');
+            if (statusNav) statusNav.value = p.status || 'APPROVED KONTRAKTOR';
+        }
+        window.updateProjectInfoUI = updateProjectInfoUI;
+
+        function updateNavCreatorName(val) {
+            window.currentProject.creator = val || 'Tim Designer MRI';
+            const displayCreator = document.getElementById('displayCreatorName');
+            if (displayCreator) displayCreator.innerText = `Designer: ${window.currentProject.creator}`;
+            triggerAutoSave();
+        }
+        window.updateNavCreatorName = updateNavCreatorName;
+
+        function updateDocumentStatus(status) {
+            window.currentProject.status = status;
+            triggerAutoSave();
+        }
+        window.updateDocumentStatus = updateDocumentStatus;
+
+        // Render Master Standard Tools Catalog in Left Sidebar
+        function renderStandardToolsCatalog() {
+            const container = document.getElementById('standardToolsList');
+            const badge = document.getElementById('masterToolsCountBadge');
+            if (!container) return;
+
+            const tools = window.masterEquipmentList || window.STANDARD_EQUIPMENT || [];
+            if (badge) badge.innerText = `(${tools.length})`;
+
+            container.innerHTML = '';
+            tools.forEach((tool, idx) => {
+                const card = document.createElement('div');
+                card.className = "p-2 bg-slate-950/70 hover:bg-slate-800/90 border border-slate-800 rounded-lg flex items-center justify-between transition group cursor-pointer";
+                card.innerHTML = `
+                    <div class="flex items-center gap-2 truncate">
+                        <span class="w-3 h-3 rounded-full shrink-0 border border-slate-400" style="background-color: ${tool.color || '#d97706'}"></span>
+                        <div class="truncate">
+                            <div class="text-xs font-semibold text-slate-200 group-hover:text-amber-400 truncate">${idx + 1}. ${tool.name}</div>
+                            <div class="text-[10px] text-slate-400 font-mono">${tool.shape === 'circle' ? 'Ø ' + tool.width : tool.width + ' x ' + tool.height} cm</div>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-1 shrink-0">
+                        <button class="p-1 hover:text-amber-400 text-slate-400 transition" title="Edit Master Tool"><i class="fa-solid fa-pen text-[10px]"></i></button>
+                        <button class="p-1 hover:text-rose-400 text-slate-400 transition" title="Hapus Master Tool"><i class="fa-solid fa-trash text-[10px]"></i></button>
+                        <button class="p-1 bg-amber-500/20 hover:bg-amber-500/40 text-amber-300 rounded transition ml-1" title="Tambah ke Canvas"><i class="fa-solid fa-plus text-[10px]"></i></button>
+                    </div>
+                `;
+
+                const [divMain, divBtns] = card.children;
+                const [btnEdit, btnDel, btnAdd] = divBtns.children;
+
+                divMain.onclick = () => addStandardToolToCanvas(tool);
+                btnAdd.onclick = () => addStandardToolToCanvas(tool);
+
+                btnEdit.onclick = (e) => {
+                    e.stopPropagation();
+                    openMasterToolModal(tool);
+                };
+
+                btnDel.onclick = (e) => {
+                    e.stopPropagation();
+                    promptDeleteMasterTool(tool);
+                };
+
+                container.appendChild(card);
+            });
+        }
+        window.renderStandardToolsCatalog = renderStandardToolsCatalog;
+
+        function openMasterToolModal(tool = null) {
+            const modal = document.getElementById('modalMasterTool');
+            const title = document.getElementById('modalMasterToolTitle');
+            const inpId = document.getElementById('masterToolEditId');
+            const inpName = document.getElementById('masterToolName');
+            const inpShape = document.getElementById('masterToolShape');
+            const inpW = document.getElementById('masterToolWidth');
+            const inpH = document.getElementById('masterToolHeight');
+            const inpColor = document.getElementById('masterToolColor');
+
+            if (!modal) return;
+
+            if (tool) {
+                title.innerHTML = `<i class="fa-solid fa-pen-to-square text-amber-400"></i> Edit Master Tool`;
+                inpId.value = tool.id;
+                inpName.value = tool.name;
+                inpShape.value = tool.shape || 'rectangle';
+                inpW.value = tool.width || 40;
+                inpH.value = tool.height || 40;
+                inpColor.value = tool.color || '#d97706';
+            } else {
+                title.innerHTML = `<i class="fa-solid fa-screwdriver-wrench text-amber-400"></i> Tambah Master Tool Baru`;
+                inpId.value = '';
+                inpName.value = '';
+                inpShape.value = 'rectangle';
+                inpW.value = 40;
+                inpH.value = 40;
+                inpColor.value = '#d97706';
+            }
+
+            modal.classList.remove('hidden');
+        }
+        window.openMasterToolModal = openMasterToolModal;
+
+        function saveMasterTool() {
+            const editId = document.getElementById('masterToolEditId').value;
+            const name = document.getElementById('masterToolName').value || 'Master Tool';
+            const shape = document.getElementById('masterToolShape').value;
+            const w = parseInt(document.getElementById('masterToolWidth').value) || 30;
+            const h = parseInt(document.getElementById('masterToolHeight').value) || 30;
+            const color = document.getElementById('masterToolColor').value || '#d97706';
+
+            const toolData = {
+                id: editId || ('tool_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4)),
+                name: name,
+                shape: shape,
+                width: w,
+                height: h,
+                color: color
+            };
+
+            const idx = window.masterEquipmentList.findIndex(t => t.id === toolData.id);
+            if (idx >= 0) {
+                window.masterEquipmentList[idx] = toolData;
+            } else {
+                window.masterEquipmentList.push(toolData);
+            }
+
+            renderStandardToolsCatalog();
+            closeModal('modalMasterTool');
+
+            if (typeof window.saveMasterToolToFirebase === 'function') {
+                window.saveMasterToolToFirebase(toolData);
+            }
+        }
+        window.saveMasterTool = saveMasterTool;
+
+        function promptDeleteMasterTool(tool) {
+            openConfirmModal("Hapus Peralatan Master", `Apakah Anda yakin ingin menghapus "${tool.name}" dari katalog Peralatan Standar Firebase?`, () => {
+                window.masterEquipmentList = window.masterEquipmentList.filter(t => t.id !== tool.id);
+                renderStandardToolsCatalog();
+
+                if (typeof window.deleteMasterToolFromFirebase === 'function') {
+                    window.deleteMasterToolFromFirebase(tool.id);
+                }
+            });
+        }
+        window.promptDeleteMasterTool = promptDeleteMasterTool;
+
+        // Add Standard Tool with Smart Spawning Offset
+        function addStandardToolToCanvas(tool) {
+            pushHistoryState();
+
+            const offset = (window.items.length * 15) % 120;
+            const spawnX = Math.round((window.currentProject.widthCm / 2 - tool.width / 2 + offset) / 5) * 5;
+            const spawnY = Math.round((window.currentProject.heightCm / 2 - tool.height / 2 + offset) / 5) * 5;
+
+            const newItem = {
+                id: 'item_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4),
+                name: tool.name,
+                label: tool.name,
+                shape: tool.shape,
+                width: tool.width,
+                height: tool.height,
+                x: Math.max(0, spawnX),
+                y: Math.max(0, spawnY),
+                rotation: 0,
+                color: tool.color,
+                type: 'equipment'
+            };
+
+            window.items.push(newItem);
+            window.selectedItemIds.clear();
+            window.selectedItemIds.add(newItem.id);
+
+            window.renderCanvas();
+            window.updateInspector();
+            window.updateBomList();
+            triggerAutoSave();
+        }
+        window.addStandardToolToCanvas = addStandardToolToCanvas;
+
+        // Add Table Presets
+        function addPresetTable(type) {
+            pushHistoryState();
+            let table = null;
+
+            if (type === 'front') {
+                table = { id: 'tbl_front_' + Date.now(), name: 'Meja Bar Depan', label: 'Meja Bar Depan', shape: 'rectangle', width: 60, height: 430, x: 230, y: 10, rotation: 0, color: '#334155', type: 'table' };
+            } else if (type === 'back') {
+                table = { id: 'tbl_back_' + Date.now(), name: 'Meja Belakang', label: 'Meja Belakang', shape: 'rectangle', width: 70, height: 340, x: 55, y: 100, rotation: 0, color: '#475569', type: 'table' };
+            } else if (type === 'door') {
+                table = { id: 'pintu_koboy_' + Date.now(), name: 'Pintu Koboy', label: 'Pintu Koboy', shape: 'rectangle', width: 70, height: 15, x: 55, y: 10, rotation: 0, color: '#64748b', type: 'structure' };
+            }
+
+            if (table) {
+                window.items.push(table);
+                window.selectedItemIds.clear();
+                window.selectedItemIds.add(table.id);
+
+                window.renderCanvas();
+                window.updateInspector();
+                window.updateBomList();
+                triggerAutoSave();
+            }
+        }
+        window.addPresetTable = addPresetTable;
+
+        // CAD CANVAS ENGINE
+        function setupCanvasEngine() {
+            const canvas = document.getElementById('cadCanvas');
+            if (!canvas) return;
+
+            let isDragging = false;
+            let dragStartX = 0;
+            let dragStartY = 0;
+            let initialItemPositions = new Map();
+
+            function getMousePos(e) {
+                const rect = canvas.getBoundingClientRect();
+                const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+                const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+
+                const scaleX = canvas.width / rect.width;
+                const scaleY = canvas.height / rect.height;
+
+                const mousePxX = (clientX - rect.left) * scaleX;
+                const mousePxY = (clientY - rect.top) * scaleY;
+
+                return {
+                    cmX: Math.round(mousePxX / window.scalePxPerCm),
+                    cmY: Math.round(mousePxY / window.scalePxPerCm)
+                };
+            }
+
+            function getItemAtPosition(cmX, cmY) {
+                for (let i = window.items.length - 1; i >= 0; i--) {
+                    const item = window.items[i];
+                    if (cmX >= item.x && cmX <= item.x + item.width &&
+                        cmY >= item.y && cmY <= item.y + item.height) {
+                        return item;
+                    }
+                }
+                return null;
+            }
+
+            function onPointerDown(e) {
+                const pos = getMousePos(e);
+                const hitItem = getItemAtPosition(pos.cmX, pos.cmY);
+
+                if (hitItem) {
+                    isDragging = true;
+                    dragStartX = pos.cmX;
+                    dragStartY = pos.cmY;
+
+                    if (e.shiftKey) {
+                        if (window.selectedItemIds.has(hitItem.id)) {
+                            window.selectedItemIds.delete(hitItem.id);
+                        } else {
+                            window.selectedItemIds.add(hitItem.id);
+                        }
+                    } else {
+                        if (!window.selectedItemIds.has(hitItem.id)) {
+                            window.selectedItemIds.clear();
+                            window.selectedItemIds.add(hitItem.id);
+                        }
+                    }
+
+                    initialItemPositions.clear();
+                    window.items.forEach(item => {
+                        if (window.selectedItemIds.has(item.id)) {
+                            initialItemPositions.set(item.id, { x: item.x, y: item.y });
+                        }
+                    });
+
+                    window.renderCanvas();
+                    window.updateInspector();
+                } else {
+                    if (!e.shiftKey) {
+                        window.selectedItemIds.clear();
+                        window.renderCanvas();
+                        window.updateInspector();
+                    }
+                }
+            }
+
+            function onPointerMove(e) {
+                const pos = getMousePos(e);
+                const coordEl = document.getElementById('mouseCoordDisplay');
+                if (coordEl) coordEl.innerText = `X: ${pos.cmX} cm | Y: ${pos.cmY} cm`;
+
+                if (isDragging) {
+                    const deltaX = pos.cmX - dragStartX;
+                    const deltaY = pos.cmY - dragStartY;
+
+                    window.items.forEach(item => {
+                        if (window.selectedItemIds.has(item.id)) {
+                            const init = initialItemPositions.get(item.id);
+                            if (init) {
+                                let newX = init.x + deltaX;
+                                let newY = init.y + deltaY;
+
+                                if (window.snapToGrid) {
+                                    newX = Math.round(newX / window.gridSizeCm) * window.gridSizeCm;
+                                    newY = Math.round(newY / window.gridSizeCm) * window.gridSizeCm;
+                                }
+
+                                item.x = Math.max(0, Math.min(window.currentProject.widthCm - item.width, newX));
+                                item.y = Math.max(0, Math.min(window.currentProject.heightCm - item.height, newY));
+                            }
+                        }
+                    });
+
+                    window.renderCanvas();
+                    window.updateInspector();
+                    window.updateBomList();
+                }
+            }
+
+            function onPointerUp() {
+                if (isDragging) {
+                    isDragging = false;
+                    pushHistoryState();
+                    triggerAutoSave();
+                }
+            }
+
+            canvas.onmousedown = onPointerDown;
+            canvas.onmousemove = onPointerMove;
+            window.onmouseup = onPointerUp;
+
+            canvas.ontouchstart = onPointerDown;
+            canvas.ontouchmove = onPointerMove;
+            window.ontouchend = onPointerUp;
+
+            canvas.ondblclick = (e) => {
+                const pos = getMousePos(e);
+                const hit = getItemAtPosition(pos.cmX, pos.cmY);
+                if (hit) {
+                    rotateSelected(90);
+                }
+            };
+        }
+
+        // RENDER CANVAS CONTENT
+        function renderCanvas() {
+            const canvas = document.getElementById('cadCanvas');
+            if (!canvas) return;
+
+            const proj = window.currentProject;
+            const pxW = proj.widthCm * window.scalePxPerCm;
+            const pxH = proj.heightCm * window.scalePxPerCm;
+
+            canvas.width = pxW;
+            canvas.height = pxH;
+
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, pxW, pxH);
+
+            // Draw Grid Lines
+            ctx.lineWidth = 0.5;
+            for (let x = 0; x <= proj.widthCm; x += 5) {
+                ctx.strokeStyle = (x % 25 === 0) ? 'rgba(255, 255, 255, 0.15)' : 'rgba(255, 255, 255, 0.05)';
+                ctx.beginPath();
+                ctx.moveTo(x * window.scalePxPerCm, 0);
+                ctx.lineTo(x * window.scalePxPerCm, pxH);
+                ctx.stroke();
+            }
+            for (let y = 0; y <= proj.heightCm; y += 5) {
+                ctx.strokeStyle = (y % 25 === 0) ? 'rgba(255, 255, 255, 0.15)' : 'rgba(255, 255, 255, 0.05)';
+                ctx.beginPath();
+                ctx.moveTo(0, y * window.scalePxPerCm);
+                ctx.lineTo(pxW, y * window.scalePxPerCm);
+                ctx.stroke();
+            }
+
+            // Welcome Watermark when Canvas is Empty
+            if (window.items.length === 0) {
+                ctx.save();
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+
+                ctx.fillStyle = 'rgba(251, 191, 36, 0.35)';
+                ctx.font = 'bold 15px Inter, sans-serif';
+                ctx.fillText("Selamat Datang Di Aplikasi MRI Layout Maker", pxW / 2, pxH / 2 - 15);
+
+                ctx.fillStyle = 'rgba(148, 163, 184, 0.4)';
+                ctx.font = '12px Inter, sans-serif';
+                ctx.fillText("PT Minum Rempah Indonesia", pxW / 2, pxH / 2 + 10);
+                ctx.font = '10px JetBrains Mono, monospace';
+                ctx.fillText("Klik Katalog Alat atau Meja di Panel Kiri untuk Memulai", pxW / 2, pxH / 2 + 32);
+                ctx.restore();
+            }
+
+            // Draw Items on Canvas
+            window.items.forEach(item => {
+                const isSelected = window.selectedItemIds.has(item.id);
+                const itemPxX = item.x * window.scalePxPerCm;
+                const itemPxY = item.y * window.scalePxPerCm;
+                const itemPxW = item.width * window.scalePxPerCm;
+                const itemPxH = item.height * window.scalePxPerCm;
+
+                ctx.save();
+                ctx.translate(itemPxX + itemPxW / 2, itemPxY + itemPxH / 2);
+                ctx.rotate((item.rotation || 0) * Math.PI / 180);
+
+                // Shape Fill & Stroke
+                ctx.fillStyle = item.color || '#334155';
+                if (item.shape === 'circle') {
+                    ctx.beginPath();
+                    ctx.arc(0, 0, itemPxW / 2, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.strokeStyle = isSelected ? '#f59e0b' : '#94a3b8';
+                    ctx.lineWidth = isSelected ? 2 : 1;
+                    ctx.stroke();
+                } else {
+                    ctx.fillRect(-itemPxW / 2, -itemPxH / 2, itemPxW, itemPxH);
+                    ctx.strokeStyle = isSelected ? '#f59e0b' : '#94a3b8';
+                    ctx.lineWidth = isSelected ? 2 : 1;
+                    ctx.strokeRect(-itemPxW / 2, -itemPxH / 2, itemPxW, itemPxH);
+                }
+
+                // Selection Highlight Glow
+                if (isSelected) {
+                    ctx.strokeStyle = '#f59e0b';
+                    ctx.lineWidth = 3;
+                    if (item.shape === 'circle') {
+                        ctx.beginPath();
+                        ctx.arc(0, 0, itemPxW / 2 + 3, 0, Math.PI * 2);
+                        ctx.stroke();
+                    } else {
+                        ctx.strokeRect(-itemPxW / 2 - 3, -itemPxH / 2 - 3, itemPxW + 6, itemPxH + 6);
+                    }
+                }
+
+                // Text Label
+                ctx.fillStyle = '#ffffff';
+                ctx.font = 'bold 10px Inter, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(item.label || item.name, 0, -2);
+
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+                ctx.font = '8px JetBrains Mono, monospace';
+                const dimText = item.shape === 'circle' ? `Ø${item.width}cm` : `${item.width}x${item.height}cm`;
+                ctx.fillText(dimText, 0, 9);
+
+                ctx.restore();
+            });
+        }
+        window.renderCanvas = renderCanvas;
+
+        // PROPERTY INSPECTOR ENGINE
+        function updateInspector() {
+            const msg = document.getElementById('noSelectionMsg');
+            const inspector = document.getElementById('selectionInspector');
+
+            if (window.selectedItemIds.size === 0) {
+                if (msg) msg.classList.remove('hidden');
+                if (inspector) inspector.classList.add('hidden');
+                return;
+            }
+
+            if (msg) msg.classList.add('hidden');
+            if (inspector) inspector.classList.remove('hidden');
+
+            const item = getSelectedItem();
+            if (item) {
+                document.getElementById('inspectTitle').innerText = item.label || item.name;
+                document.getElementById('inspectColorBadge').style.backgroundColor = item.color || '#334155';
+                document.getElementById('inpLabel').value = item.label || item.name;
+                document.getElementById('inpShape').value = item.shape || 'rectangle';
+                document.getElementById('inpWidth').value = item.width || 10;
+                document.getElementById('inpHeight').value = item.height || 10;
+                document.getElementById('inpPosX').value = item.x || 0;
+                document.getElementById('inpPosY').value = item.y || 0;
+                document.getElementById('inpRotation').value = item.rotation || 0;
+                document.getElementById('lblRotation').innerText = `${item.rotation || 0}°`;
+                document.getElementById('inpColor').value = item.color || '#334155';
+                document.getElementById('inpColorHex').value = (item.color || '#334155').toUpperCase();
+            }
+        }
+        window.updateInspector = updateInspector;
+
+        function getSelectedItem() {
+            if (window.selectedItemIds.size === 0) return null;
+            const firstId = Array.from(window.selectedItemIds)[0];
+            return window.items.find(i => i.id === firstId);
+        }
+
+        function updateItemProperties() {
+            const item = getSelectedItem();
+            if (!item) return;
+
+            item.label = document.getElementById('inpLabel').value;
+            item.shape = document.getElementById('inpShape').value;
+            item.width = parseFloat(document.getElementById('inpWidth').value) || 10;
+            item.height = parseFloat(document.getElementById('inpHeight').value) || 10;
+            item.x = parseFloat(document.getElementById('inpPosX').value) || 0;
+            item.y = parseFloat(document.getElementById('inpPosY').value) || 0;
+            item.rotation = parseInt(document.getElementById('inpRotation').value) || 0;
+
+            document.getElementById('lblRotation').innerText = `${item.rotation}°`;
+
+            window.renderCanvas();
+            window.updateBomList();
+            triggerAutoSave();
+        }
+        window.updateItemProperties = updateItemProperties;
+
+        function syncColorInput(val) {
+            document.getElementById('inpColorHex').value = val.toUpperCase();
+            const item = getSelectedItem();
+            if (item) {
+                item.color = val;
+                document.getElementById('inspectColorBadge').style.backgroundColor = val;
+                window.renderCanvas();
+                window.updateBomList();
+                triggerAutoSave();
+            }
+        }
+        window.syncColorInput = syncColorInput;
+
+        function syncColorText(val) {
+            if (/^#[0-9A-F]{6}$/i.test(val)) {
+                document.getElementById('inpColor').value = val;
+                const item = getSelectedItem();
+                if (item) {
+                    item.color = val;
+                    document.getElementById('inspectColorBadge').style.backgroundColor = val;
+                    window.renderCanvas();
+                    window.updateBomList();
+                    triggerAutoSave();
+                }
+            }
+        }
+        window.syncColorText = syncColorText;
+
+        // PATOKAN KONTRAKTOR (BOM) REKAPITULASI
+        function updateBomList() {
+            const container = document.getElementById('bomList');
+            const countEl = document.getElementById('totalItemsCount');
+            if (!container) return;
+
+            const currentItems = window.items || [];
+            if (countEl) countEl.innerText = currentItems.length;
+
+            container.innerHTML = '';
+            if (currentItems.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-8 text-slate-500 text-xs">
+                        Belum ada item di denah. Tambahkan dari katalog kiri.
+                    </div>`;
+                return;
+            }
+
+            currentItems.forEach((item, idx) => {
+                const el = document.createElement('div');
+                const isSel = window.selectedItemIds.has(item.id);
+
+                el.className = `p-2.5 rounded-lg border text-xs cursor-pointer transition ${
+                    isSel ? 'bg-slate-800 border-amber-500 ring-1 ring-amber-500/30' : 'bg-slate-950/70 border-slate-800 hover:bg-slate-800/80'
+                }`;
+
+                const dimStr = item.shape === 'circle' ? `Ø ${item.width} cm` : `${item.width} x ${item.height} cm`;
+
+                el.innerHTML = `
+                    <div class="flex items-center justify-between mb-1.5">
+                        <div class="font-semibold text-slate-100 flex items-center gap-1.5 truncate">
+                            <span class="text-[10px] font-mono bg-slate-800 text-amber-400 px-1 py-0.5 rounded">[${String(idx + 1).padStart(2, '0')}]</span>
+                            <span class="w-3 h-3 rounded-full shrink-0 border border-slate-400" style="background-color: ${item.color || '#334155'}"></span>
+                            <span class="truncate">${item.label || item.name}</span>
+                        </div>
+                        <span class="text-[10px] font-mono text-cyan-400 font-bold">${item.rotation || 0}°</span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-1 text-[10px] text-slate-400 mono bg-slate-950/80 p-1.5 rounded">
+                        <div>Ukuran: <span class="text-slate-200">${dimStr}</span></div>
+                        <div>Warna: <span class="text-amber-300">${(item.color || '#334155').toUpperCase()}</span></div>
+                        <div class="col-span-2 pt-0.5 border-t border-slate-800 flex justify-between">
+                            <span>Posisi Dinding:</span>
+                            <span class="text-emerald-400 font-bold">X: ${item.x}cm | Y: ${item.y}cm</span>
+                        </div>
+                    </div>
+                `;
+
+                el.onclick = () => {
+                    window.selectedItemIds.clear();
+                    window.selectedItemIds.add(item.id);
+                    window.renderCanvas();
+                    window.updateInspector();
+                    window.updateBomList();
+                };
+
+                container.appendChild(el);
+            });
+        }
+        window.updateBomList = updateBomList;
+
+        // TAB SWITCHING
+        function switchRightTab(tab) {
+            const btnInspect = document.getElementById('btnTabInspect');
+            const btnBom = document.getElementById('btnTabBom');
+            const tabInspect = document.getElementById('contentTabInspect');
+            const tabBom = document.getElementById('contentTabBom');
+
+            if (tab === 'bom') {
+                btnInspect.className = 'flex-1 py-2 text-xs font-medium text-slate-400 border-b-2 border-transparent hover:text-slate-200 transition';
+                btnBom.className = 'flex-1 py-2 text-xs font-semibold text-amber-400 border-b-2 border-amber-400 transition';
+                tabInspect.classList.add('hidden');
+                tabBom.classList.remove('hidden');
+                window.updateBomList();
+            } else {
+                btnInspect.className = 'flex-1 py-2 text-xs font-semibold text-amber-400 border-b-2 border-amber-400 transition';
+                btnBom.className = 'flex-1 py-2 text-xs font-medium text-slate-400 border-b-2 border-transparent hover:text-slate-200 transition';
+                tabInspect.classList.remove('hidden');
+                tabBom.classList.add('hidden');
+            }
+        }
+        window.switchRightTab = switchRightTab;
+
+        // KEYBOARD SHORTCUTS SAFE FROM INPUT TYPING
+        window.onkeydown = function(e) {
+            const activeTag = document.activeElement ? document.activeElement.tagName.toUpperCase() : '';
+            if (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT') {
+                return;
+            }
+
+            if (e.key === 'r' || e.key === 'R') {
+                rotateSelected(90);
+            }
+            if (e.key === 'Delete' || e.key === 'Backspace') {
+                deleteSelectedItems();
+            }
+            if ((e.ctrlKey || e.metaKey) && (e.key === 'z' || e.key === 'Z')) {
+                e.preventDefault();
+                undoLastAction();
+            }
+        };
+
+        // ITEM TRANSFORMATIONS
+        function rotateSelected(deg) {
+            if (window.selectedItemIds.size === 0) return;
+            pushHistoryState();
+
+            window.items.forEach(item => {
+                if (window.selectedItemIds.has(item.id)) {
+                    item.rotation = ((item.rotation || 0) + deg) % 360;
+                }
+            });
+
+            window.renderCanvas();
+            window.updateInspector();
+            window.updateBomList();
+            triggerAutoSave();
+        }
+        window.rotateSelected = rotateSelected;
+
+        function duplicateSelected() {
+            if (window.selectedItemIds.size === 0) return;
+            pushHistoryState();
+
+            const newIds = new Set();
+            window.items.forEach(item => {
+                if (window.selectedItemIds.has(item.id)) {
+                    const dup = JSON.parse(JSON.stringify(item));
+                    dup.id = 'item_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4);
+                    dup.x += 10;
+                    dup.y += 10;
+                    dup.label = dup.label + ' (Copy)';
+                    window.items.push(dup);
+                    newIds.add(dup.id);
+                }
+            });
+
+            window.selectedItemIds = newIds;
+            window.renderCanvas();
+            window.updateInspector();
+            window.updateBomList();
+            triggerAutoSave();
+        }
+        window.duplicateSelected = duplicateSelected;
+
+        function deleteSelectedItems() {
+            if (window.selectedItemIds.size === 0) return;
+            pushHistoryState();
+
+            window.items = window.items.filter(i => !window.selectedItemIds.has(i.id));
+            window.selectedItemIds.clear();
+
+            window.renderCanvas();
+            window.updateInspector();
+            window.updateBomList();
+            triggerAutoSave();
+        }
+        window.deleteSelectedItems = deleteSelectedItems;
+
+        // Custom Modal Confirm replacement (No alert / confirm)
+        function promptClearCanvas() {
+            openConfirmModal("Kosongkan Denah", "Apakah Anda yakin ingin mengosongkan semua peralatan dari denah ini?", () => {
+                pushHistoryState();
+                window.items = [];
+                window.selectedItemIds.clear();
+                window.renderCanvas();
+                window.updateInspector();
+                window.updateBomList();
+                triggerAutoSave();
+            });
+        }
+        window.promptClearCanvas = promptClearCanvas;
+
+        function promptDeleteProject() {
+            openConfirmModal("Hapus Project", `Apakah Anda yakin ingin menghapus project "${window.currentProject.name}" secara permanen dari Cloud Firebase?`, () => {
+                if (typeof window.deleteProjectFromFirebase === 'function') {
+                    window.deleteProjectFromFirebase();
+                }
+            });
+        }
+        window.promptDeleteProject = promptDeleteProject;
+
+        function openConfirmModal(title, msg, onConfirm) {
+            document.getElementById('confirmModalTitle').innerHTML = `<i class="fa-solid fa-triangle-exclamation text-rose-400"></i> ${title}`;
+            document.getElementById('confirmModalMessage').innerText = msg;
+            const btn = document.getElementById('btnConfirmModalAction');
+            btn.onclick = () => {
+                closeModal('modalConfirmAction');
+                if (onConfirm) onConfirm();
+            };
+            document.getElementById('modalConfirmAction').classList.remove('hidden');
+        }
+
+        // UNDO ENGINE
+        function pushHistoryState() {
+            const snapshot = JSON.stringify(window.items);
+            window.historyStack.push(snapshot);
+            if (window.historyStack.length > 30) window.historyStack.shift();
+        }
+
+        function undoLastAction() {
+            if (window.historyStack.length > 0) {
+                const last = window.historyStack.pop();
+                window.items = JSON.parse(last);
+                window.selectedItemIds.clear();
+                window.renderCanvas();
+                window.updateInspector();
+                window.updateBomList();
+                triggerAutoSave();
+            }
+        }
+        window.undoLastAction = undoLastAction;
+
+        // ZOOM CONTROLS
+        function changeZoom(delta) {
+            window.zoomLevel = Math.max(0.3, Math.min(2.5, window.zoomLevel + delta));
+            applyZoom();
+        }
+        window.changeZoom = changeZoom;
+
+        function resetZoomFit() {
+            const viewport = document.getElementById('canvasViewport');
+            if (!viewport) return;
+
+            const proj = window.currentProject;
+            const availW = viewport.clientWidth - 80;
+            const availH = viewport.clientHeight - 80;
+
+            const scaleX = availW / (proj.widthCm * window.scalePxPerCm);
+            const scaleY = availH / (proj.heightCm * window.scalePxPerCm);
+
+            window.zoomLevel = Math.max(0.3, Math.min(1.2, Math.min(scaleX, scaleY)));
+            applyZoom();
+        }
+        window.resetZoomFit = resetZoomFit;
+
+        function applyZoom() {
+            const container = document.getElementById('canvasContainer');
+            const lbl = document.getElementById('lblZoomLevel');
+            if (container) container.style.transform = `scale(${window.zoomLevel})`;
+            if (lbl) lbl.innerText = `${Math.round(window.zoomLevel * 100)}%`;
+        }
+
+        function toggleSnapGrid(enabled) {
+            window.snapToGrid = enabled;
+        }
+        window.toggleSnapGrid = toggleSnapGrid;
+
+        function triggerAutoSave() {
+            if (typeof window.saveProjectToFirebase === 'function') {
+                window.saveProjectToFirebase();
+            }
+        }
+
+        function triggerSave() {
+            triggerAutoSave();
+        }
+        window.triggerSave = triggerSave;
+
+        // MODAL HANDLERS
+        function closeModal(id) {
+            document.getElementById(id).classList.add('hidden');
+        }
+        window.closeModal = closeModal;
+
+        function openNewProjectModal() {
+            document.getElementById('modalNewProject').classList.remove('hidden');
+        }
+        window.openNewProjectModal = openNewProjectModal;
+
+        function confirmCreateNewProject() {
+            const name = document.getElementById('newProjName').value || 'Outlet Baru';
+            const creator = document.getElementById('newProjCreator').value || 'Tim Designer MRI';
+            const w = parseInt(document.getElementById('newProjWidth').value) || 350;
+            const h = parseInt(document.getElementById('newProjHeight').value) || 500;
+            const status = document.getElementById('newProjStatus').value || 'APPROVED KONTRAKTOR';
+
+            const newId = 'MRI-' + new Date().getFullYear() + '-' + Math.random().toString(36).substr(2, 4).toUpperCase();
+
+            window.currentProject = {
+                id: newId,
+                name: name,
+                widthCm: w,
+                heightCm: h,
+                status: status,
+                creator: creator
+            };
+
+            window.items = [];
+            window.selectedItemIds.clear();
+
+            updateProjectInfoUI();
+            window.renderCanvas();
+            window.updateBomList();
+            window.updateInspector();
+            closeModal('modalNewProject');
+
+            triggerAutoSave();
+        }
+        window.confirmCreateNewProject = confirmCreateNewProject;
+
+        function openEditProjectModal() {
+            const p = window.currentProject;
+            document.getElementById('editProjName').value = p.name;
+            document.getElementById('editProjCreator').value = p.creator || '';
+            document.getElementById('editProjWidth').value = p.widthCm;
+            document.getElementById('editProjHeight').value = p.heightCm;
+            document.getElementById('editProjStatus').value = p.status || 'APPROVED KONTRAKTOR';
+            document.getElementById('modalEditProject').classList.remove('hidden');
+        }
+        window.openEditProjectModal = openEditProjectModal;
+
+        function confirmEditProject() {
+            window.currentProject.name = document.getElementById('editProjName').value || 'Outlet';
+            window.currentProject.creator = document.getElementById('editProjCreator').value || 'Tim MRI';
+            window.currentProject.widthCm = parseInt(document.getElementById('editProjWidth').value) || 350;
+            window.currentProject.heightCm = parseInt(document.getElementById('editProjHeight').value) || 500;
+            window.currentProject.status = document.getElementById('editProjStatus').value || 'APPROVED KONTRAKTOR';
+
+            updateProjectInfoUI();
+            window.renderCanvas();
+            closeModal('modalEditProject');
+            triggerAutoSave();
+        }
+        window.confirmEditProject = confirmEditProject;
+
+        function openCustomItemModal() {
+            document.getElementById('modalCustomItem').classList.remove('hidden');
+        }
+        window.openCustomItemModal = openCustomItemModal;
+
+        function confirmAddCustomItem() {
+            pushHistoryState();
+
+            const name = document.getElementById('custItemName').value || 'Item Custom';
+            const shape = document.getElementById('custItemShape').value;
+            const w = parseInt(document.getElementById('custItemWidth').value) || 50;
+            const h = parseInt(document.getElementById('custItemHeight').value) || 50;
+            const color = document.getElementById('custItemColor').value || '#0284c7';
+
+            const item = {
+                id: 'custom_' + Date.now(),
+                name: name,
+                label: name,
+                shape: shape,
+                width: w,
+                height: h,
+                x: 100,
+                y: 100,
+                rotation: 0,
+                color: color,
+                type: 'equipment'
+            };
+
+            window.items.push(item);
+            window.selectedItemIds.clear();
+            window.selectedItemIds.add(item.id);
+
+            window.renderCanvas();
+            window.updateInspector();
+            window.updateBomList();
+            closeModal('modalCustomItem');
+            triggerAutoSave();
+        }
+        window.confirmAddCustomItem = confirmAddCustomItem;
+
+        // WHATSAPP SHARE GENERATOR
+        function shareViaWhatsApp() {
+            const p = window.currentProject;
+            let msg = `*MEP & BLUEPRINT DENAH OUTLET*\n`;
+            msg += `*PT MINUM REMPAH INDONESIA*\n\n`;
+            msg += `📌 *Project:* ${p.name}\n`;
+            msg += `🆔 *ID Project:* ${p.id}\n`;
+            msg += `👤 *Pembuat Layout:* ${p.creator || 'Tim Designer MRI'}\n`;
+            msg += `📐 *Dimensi Canvas:* ${p.widthCm} x ${p.heightCm} cm\n`;
+            msg += `📄 *Status Dokumen:* ${p.status}\n`;
+            msg += `📅 *Tanggal:* ${new Date().toLocaleDateString('id-ID')}\n\n`;
+            msg += `*REKAPITULASI PATOKAN KONTRAKTOR (${window.items.length} Item):*\n`;
+
+            window.items.forEach((item, idx) => {
+                const dim = item.shape === 'circle' ? `Ø${item.width}cm` : `${item.width}x${item.height}cm`;
+                msg += `${idx + 1}. *${item.label || item.name}* [${dim}] - Posisi X:${item.x}cm, Y:${item.y}cm (Rotasi: ${item.rotation || 0}°, Warna: ${item.color})\n`;
+            });
+
+            const url = `https://wa.me/?text=${encodeURIComponent(msg)}`;
+            window.open(url, '_blank');
+        }
+        window.shareViaWhatsApp = shareViaWhatsApp;
+
+        function togglePdfMenu() {
+            const dropdown = document.getElementById('pdfMenuDropdown');
+            if (dropdown) dropdown.classList.toggle('hidden');
+        }
+        window.togglePdfMenu = togglePdfMenu;
+
+        // HIGH-RESOLUTION INTERNATIONAL ARCHITECTURAL LIGHT-MODE BLUEPRINT CANVAS GENERATOR
+        function generateHighResBlueprintCanvas() {
+            const p = window.currentProject;
+            const canvas = document.createElement('canvas');
+            canvas.width = 2400;
+            canvas.height = 3200;
+            const ctx = canvas.getContext('2d');
+
+            // 1. Clean White Paper Background (LIGHT THEME)
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // 2. Architectural Outer Border Line
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 6;
+            ctx.strokeRect(30, 30, canvas.width - 60, canvas.height - 60);
+
+            // 3. Title Banner Header (Clean Light ISO Block)
+            ctx.fillStyle = '#f8fafc';
+            ctx.fillRect(50, 50, canvas.width - 100, 180);
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(50, 50, canvas.width - 100, 180);
+
+            // Header Title Content
+            ctx.fillStyle = '#d97706';
+            ctx.font = 'bold 42px Inter, sans-serif';
+            ctx.fillText("PT MINUM REMPAH INDONESIA", 80, 115);
+
+            ctx.fillStyle = '#0f172a';
+            ctx.font = '22px Inter, sans-serif';
+            ctx.fillText("ARCHITECTURAL SHOP DRAWING & MEP EQUIPMENT SPECIFICATIONS", 80, 165);
+
+            // Project Metadata Box
+            const now = new Date();
+            const liveDateTime = `${now.toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' })} ${now.toLocaleTimeString('id-ID')} WIB`;
+
+            ctx.fillStyle = '#0f172a';
+            ctx.font = 'bold 24px Inter, sans-serif';
+            ctx.fillText(`PROJECT: ${p.name.toUpperCase()}`, 80, 280);
+            ctx.fillText(`DRAWING NO: ${p.id}`, 80, 320);
+            ctx.fillText(`CANVAS SIZE: ${p.widthCm} x ${p.heightCm} CM`, 80, 360);
+
+            ctx.fillText(`DOCUMENT STATUS: ${p.status}`, 1450, 280);
+            ctx.fillText(`LAYOUT DESIGNER: ${(p.creator || 'Tim MRI').toUpperCase()}`, 1450, 320);
+            ctx.fillText(`PRINT DATE: ${liveDateTime.toUpperCase()}`, 1450, 360);
+
+            // 4. CAD Viewport Frame Placement
+            const cX = 120;
+            const cY = 410;
+            const cW = 1400;
+            const cH = 1800;
+
+            // Viewport Paper Fill (BRIGHT WHITE)
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(cX, cY, cW, cH);
+
+            // Viewport Outer Frame
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 4;
+            ctx.strokeRect(cX, cY, cW, cH);
+
+            // Scale factors from CM to Blueprint Export Pixels
+            const scaleX = cW / p.widthCm;
+            const scaleY = cH / p.heightCm;
+
+            // Crisp Architectural Light Grid & Perimeter Metric Ruler
+            ctx.lineWidth = 1;
+            for (let x = 0; x <= p.widthCm; x += 25) {
+                const px = cX + x * scaleX;
+                ctx.strokeStyle = '#cbd5e1';
+                ctx.beginPath();
+                ctx.moveTo(px, cY);
+                ctx.lineTo(px, cY + cH);
+                ctx.stroke();
+
+                ctx.fillStyle = '#475569';
+                ctx.font = 'bold 12px JetBrains Mono, monospace';
+                ctx.fillText(`${x}cm`, px - 12, cY - 10);
+            }
+            for (let y = 0; y <= p.heightCm; y += 25) {
+                const py = cY + y * scaleY;
+                ctx.strokeStyle = '#cbd5e1';
+                ctx.beginPath();
+                ctx.moveTo(cX, py);
+                ctx.lineTo(cX + cW, py);
+                ctx.stroke();
+
+                ctx.fillStyle = '#475569';
+                ctx.font = 'bold 12px JetBrains Mono, monospace';
+                ctx.fillText(`${y}cm`, cX - 55, py + 4);
+            }
+
+            // Draw Architectural Items with Solid Outlines & Clear Tags
+            window.items.forEach((item, idx) => {
+                const itemPxX = cX + item.x * scaleX;
+                const itemPxY = cY + item.y * scaleY;
+                const itemPxW = item.width * scaleX;
+                const itemPxH = item.height * scaleY;
+
+                ctx.save();
+                ctx.translate(itemPxX + itemPxW / 2, itemPxY + itemPxH / 2);
+                ctx.rotate((item.rotation || 0) * Math.PI / 180);
+
+                // Component Shape Fill & Crisp Dark Border
+                ctx.fillStyle = item.color || '#334155';
+                if (item.shape === 'circle') {
+                    ctx.beginPath();
+                    ctx.arc(0, 0, itemPxW / 2, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.strokeStyle = '#0f172a';
+                    ctx.lineWidth = 3;
+                    ctx.stroke();
+                } else {
+                    ctx.fillRect(-itemPxW / 2, -itemPxH / 2, itemPxW, itemPxH);
+                    ctx.strokeStyle = '#0f172a';
+                    ctx.lineWidth = 3;
+                    ctx.strokeRect(-itemPxW / 2, -itemPxH / 2, itemPxW, itemPxH);
+                }
+
+                // Component Tags & Labels with White Halo Stroke
+                const tagStr = `[${String(idx + 1).padStart(2, '0')}] ${item.label || item.name}`;
+                const dimStr = item.shape === 'circle' ? `Ø${item.width}cm` : `${item.width}x${item.height}cm`;
+
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+
+                ctx.font = 'bold 16px Inter, sans-serif';
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 4;
+                ctx.strokeText(tagStr, 0, -6);
+                ctx.fillStyle = '#0f172a';
+                ctx.fillText(tagStr, 0, -6);
+
+                ctx.font = 'bold 12px JetBrains Mono, monospace';
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 3;
+                ctx.strokeText(dimStr, 0, 12);
+                ctx.fillStyle = '#1e293b';
+                ctx.fillText(dimStr, 0, 12);
+
+                ctx.restore();
+            });
+
+            // 5. Bill of Materials (BOM) Table
+            let tableY = 2270;
+            ctx.fillStyle = '#1e293b';
+            ctx.fillRect(80, 2220, 2240, 50);
+
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 22px Inter, sans-serif';
+            ctx.fillText("EQUIPMENT SCHEDULE & WALL COORDINATES (BILL OF MATERIALS)", 100, 2253);
+
+            ctx.fillStyle = '#0f172a';
+            ctx.font = 'bold 18px Inter, sans-serif';
+            ctx.fillText("TAG", 100, tableY);
+            ctx.fillText("NAMA PERALATAN", 180, tableY);
+            ctx.fillText("GEOMETRI", 720, tableY);
+            ctx.fillText("UKURAN REAL", 980, tableY);
+            ctx.fillText("POSISI DINDING (X, Y)", 1400, tableY);
+            ctx.fillText("ROTASI", 1900, tableY);
+            ctx.fillText("WARNA", 2100, tableY);
+
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(80, tableY + 12);
+            ctx.lineTo(2320, tableY + 12);
+            ctx.stroke();
+
+            ctx.font = '16px Inter, sans-serif';
+            window.items.forEach((item, idx) => {
+                tableY += 42;
+                if (tableY > 3000) return;
+
+                if (idx % 2 === 1) {
+                    ctx.fillStyle = '#f8fafc';
+                    ctx.fillRect(80, tableY - 26, 2240, 38);
+                }
+
+                const dim = item.shape === 'circle' ? `Ø ${item.width} cm` : `${item.width} x ${item.height} cm`;
+
+                ctx.fillStyle = '#0f172a';
+                ctx.fillText(`[${String(idx + 1).padStart(2, '0')}]`, 100, tableY);
+                ctx.fillText(String(item.label || item.name), 180, tableY);
+                ctx.fillText(item.shape === 'circle' ? 'Tabung' : 'Kotak', 720, tableY);
+                ctx.fillText(dim, 980, tableY);
+                ctx.fillText(`X: ${item.x} cm, Y: ${item.y} cm`, 1400, tableY);
+                ctx.fillText(`${item.rotation || 0}°`, 1900, tableY);
+
+                // Color Swatch Box
+                ctx.fillStyle = item.color || '#334155';
+                ctx.fillRect(2100, tableY - 18, 30, 22);
+                ctx.strokeStyle = '#0f172a';
+                ctx.lineWidth = 1.5;
+                ctx.strokeRect(2100, tableY - 18, 30, 22);
+
+                // Color Hex Code Text
+                ctx.fillStyle = '#475569';
+                ctx.font = '12px JetBrains Mono, monospace';
+                ctx.fillText((item.color || '#334155').toUpperCase(), 2140, tableY - 2);
+                ctx.font = '16px Inter, sans-serif';
+            });
+
+            // 6. Architectural Sign-Off Block
+            const sigY = 3080;
+            ctx.strokeStyle = '#475569';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(120, sigY); ctx.lineTo(520, sigY);
+            ctx.moveTo(1000, sigY); ctx.lineTo(1400, sigY);
+            ctx.moveTo(1880, sigY); ctx.lineTo(2280, sigY);
+            ctx.stroke();
+
+            ctx.fillStyle = '#0f172a';
+            ctx.font = 'bold 18px Inter, sans-serif';
+            ctx.fillText(`Dibuat Oleh: ${p.creator || 'Tim Designer MRI'}`, 120, sigY + 30);
+            ctx.fillText("Disetujui: Kontraktor MEP", 1000, sigY + 30);
+            ctx.fillText("Penerima: Outlet Manager", 1880, sigY + 30);
+
+            return canvas;
+        }
+
+        // DIRECT PDF EXPORT (jsPDF Engine)
+        function downloadA4PDF(orientation) {
+            togglePdfMenu();
+            if (!window.jspdf || !window.jspdf.jsPDF) {
+                return;
+            }
+
+            const expCanvas = generateHighResBlueprintCanvas();
+            const imgData = expCanvas.toDataURL('image/png');
+
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF({
+                orientation: orientation,
+                unit: 'mm',
+                format: 'a4'
+            });
+
+            const pageW = doc.internal.pageSize.getWidth();
+            const pageH = doc.internal.pageSize.getHeight();
+
+            const imgRatio = expCanvas.height / expCanvas.width;
+            let drawW = pageW - 20;
+            let drawH = drawW * imgRatio;
+
+            if (drawH > pageH - 20) {
+                drawH = pageH - 20;
+                drawW = drawH / imgRatio;
+            }
+
+            doc.addImage(imgData, 'PNG', (pageW - drawW) / 2, 10, drawW, drawH);
+            doc.save(`Blueprint_${window.currentProject.name.replace(/\s+/g, '_')}_A4_${orientation}.pdf`);
+        }
+        window.downloadA4PDF = downloadA4PDF;
+
+        // EXPORT COMPOSITE LIGHT-MODE PNG
+        function exportCompositePNG() {
+            const expCanvas = generateHighResBlueprintCanvas();
+            const link = document.createElement('a');
+            link.download = `Blueprint_${window.currentProject.name.replace(/\s+/g, '_')}_CAD.png`;
+            link.href = expCanvas.toDataURL('image/png');
+            link.click();
+        }
+        window.exportCompositePNG = exportCompositePNG;
+    </script>
+</body>
+</html>
